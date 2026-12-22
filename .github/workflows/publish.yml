@@ -1,0 +1,52 @@
+name: Rough Matter Works publisher
+run-name: Rough Matter Works • ${{ inputs.operation }} qualified packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Stage a separate draft or publish a verified Actions draft
+        required: true
+        type: choice
+        options:
+          - stage
+          - publish
+      release_id:
+        description: Numeric source release ID for staging or bot draft ID for publishing
+        type: string
+        required: true
+      confirmation:
+        description: Type STAGE or PUBLISH followed by a space and the approved final tag
+        type: string
+        required: true
+      existing_tag_commit:
+        description: Leave blank for a new tag. For approved reuse enter the exact 40-character distribution commit
+        type: string
+        required: false
+
+permissions: {}
+concurrency:
+  group: rmw-publication
+  cancel-in-progress: false
+
+jobs:
+  distribute:
+    if: github.repository_owner == 'RoughMatterWorks' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Read public distribution metadata at the dispatched commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify and transfer frozen packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          EXISTING_TAG_COMMIT: ${{ inputs.existing_tag_commit }}
+        run: python3 -I .github/publisher.py
